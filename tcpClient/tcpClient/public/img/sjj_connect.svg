@@ -1,0 +1,13 @@
+<svg width="80" height="120" viewBox="0 0 80 120" xmlns="http://www.w3.org/2000/svg">
+  <!-- 轨道支架 -->
+  <rect x="15" y="10" width="10" height="110" fill="#4A90E2"/>
+  <rect x="55" y="10" width="10" height="110" fill="#4A90E2"/>
+  <!-- 升降机主体 -->
+  <rect x="22" y="40" width="36" height="40" fill="#357ABD" rx="2"/>
+  <rect x="28" y="45" width="24" height="30" fill="#5DADEF" rx="1"/>
+  <!-- 门窗细节 -->
+  <rect x="32" y="50" width="16" height="20" fill="#1C6DBC" rx="1"/>
+  <line x1="40" y1="50" x2="40" y2="70" stroke="#4A90E2" stroke-width="1"/>
+  <!-- 顶部结构 -->
+  <rect x="25" y="35" width="30" height="5" fill="#357ABD"/>
+</svg>

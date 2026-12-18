@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>建筑安全智能设备模拟平台</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="js/three.min.js"></script>
+    <script src="js/OrbitControls.js"></script>
+    <script src="js/GLTFLoader.js"></script>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1><img src="img/logo.png">建筑安全智能设备模拟平台</h1>
+        </header>
+
+        <div class="main-content">
+            <!-- 连接状态面板 -->
+            <div class="status-panel">
+                <h2>连接状态</h2>
+                <div class="connection-status" id="connectionStatus">
+                    <!-- 连接状态将通过JavaScript动态生成 -->
+                </div>
+            </div>
+
+            <!-- 设备控制面板 -->
+            <div class="control-panel">
+                <h2>设备控制</h2>
+                <div class="devices-grid" id="devicesGrid">
+                    <!-- 设备按钮将通过JavaScript动态生成 -->
+                </div>
+            </div>
+
+            <!-- 日志面板 -->
+            <div class="log-panel">
+                <h2>通信日志</h2>
+                <div class="log-container">
+                    <div class="log-controls">
+                        <select id="logFilter">
+                            <option value="all">全部</option>
+                            <option value="sent">仅发送</option>
+                            <option value="received">仅接收</option>
+                        </select>
+                        <button id="clearLog">清空日志</button>
+                        <button id="toggleAutoScroll">自动滚动: 开启</button>
+                    </div>
+                    <div class="log-content" id="logContent">
+                        <!-- 日志内容将通过JavaScript动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 配置模态框 -->
+    <div id="configModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">设备配置</h3>
+                <span class="close">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="modal-layout" id="modalLayout">
+                    <div class="modal-main-content">
+                        <div id="configForm">
+                            <!-- 配置表单将通过JavaScript动态生成 -->
+                        </div>
+                    </div>
+                    <div class="modal-sidebar" id="modalSidebar"></div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button id="saveConfig">保存配置</button>
+                <button id="cancelConfig">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 确认断开连接模态框 -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content confirm-modal">
+            <div class="modal-header">
+                <h3>确认断开连接</h3>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage">确定要断开此连接吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button id="confirmDisconnect">确定</button>
+                <button id="cancelDisconnect">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+
+</html>

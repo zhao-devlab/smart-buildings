@@ -1,0 +1,38 @@
+# Java
+target/
+*.class
+*.jar
+
+# Node
+node_modules/
+dist/
+
+# Local database (legacy 3307 instance backup)
+.mysql-data/
+.mysql-data.*/
+
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Logs
+*.log
+logs/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# AI service
+ai-service/__pycache__/
+ai-service/.venv/
+*.pyc
+# AI 检测生成的抓拍图（保留目录中的演示图）
+backend/ai_image/ai-*
+
+*.csv
+*.mp4
+.env*
+.private/

@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-navy: #1b3557;
+  --brand-navy-light: #24456e;
+  --brand-blue: #2563eb;
+  --page-bg: #f3f5f9;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+  background: var(--page-bg);
+  color: #1f2937;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* 通用卡片 */
+.card {
+  @apply bg-white rounded-lg border border-gray-200 shadow-sm;
+}
+
+.page {
+  padding: 14px 18px 24px;
+}
+
+.page-title {
+  @apply text-[15px] font-semibold text-gray-700;
+}
+
+.muted {
+  @apply text-gray-500 text-xs;
+}
+
+.panel-title {
+  @apply flex items-center gap-2 text-[15px] font-semibold text-slate-700;
+}
+
+.panel-title::before {
+  content: "";
+  width: 4px;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--brand-blue);
+  display: inline-block;
+}
+
+/* 表格样式 */
+.el-table {
+  --el-table-header-bg-color: #f8fafc;
+  --el-table-header-text-color: #334155;
+  --el-table-row-hover-bg-color: #f5f9ff;
+  font-size: 13px;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  background: #f8fafc !important;
+}
+
+.el-pagination {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* 顶部导航下拉不继承白色文字 */
+.header-menu .el-dropdown-menu__item {
+  color: #334155;
+}
+
+.stat-value {
+  @apply text-2xl font-bold tracking-tight;
+}
