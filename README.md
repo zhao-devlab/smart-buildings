@@ -1,6 +1,15 @@
 # 建筑安全智能监控平台
 
-基于 Vue 3 + Spring Boot + MySQL 的建筑工地安全智能监控平台，包含设备管理、监测配置、施工环境、施工设备、施工场地（视频监控 / AI 风险识别）以及 TCP 设备数据接入与模拟器。
+基于 Vue 3 + Spring Boot + MySQL 的建筑工地安全智能监控平台，覆盖设备管理、监测配置、施工环境、施工设备、施工场地（视频监控 / AI 风险识别）以及 TCP 设备数据接入与设备模拟器。
+
+> **公开仓库说明**
+>
+> 本仓库为**源码版**，不包含真实业务数据、演示/训练数据、现场视频、数据库转储、参考 PDF 和本机密码。
+>
+> - 数据库仅提供 `schema.sql`（22 张表结构与索引，**不含任何 INSERT 数据**）。
+> - `db_build_safe.sql`、`db_recent.sql`、`frontend/ConsSafetySystem/public/videos/*.mp4`、`docs/reference/` 等演示资源未包含。
+> - 首次运行需要自行建库、导入表结构并创建管理员账号，见「四、快速开始」。
+> - `scripts/` 中的部分脚本来自原 Windows 演示机，含本机路径，使用前请按环境变量调整；在非原环境建议按本文手动启动。
 
 ## 一、技术栈
 
@@ -8,70 +17,53 @@
 | --- | --- |
 | 前端 | Vue 3、Vite 7、Vue Router 4、Vuex 4、Element Plus、Tailwind CSS、ECharts、axios |
 | 服务端 | Java 21、Spring Boot 3.5、MyBatis-Plus 3.5、MySQL 8.0、Redis（可选）、springdoc-openapi |
-| 设备接入 | 原生 TCP（长度前缀 + JSON），端口 8888 |
+| 设备接入 | 原生 TCP（4 字节大端长度 + UTF-8 JSON），端口 8888 |
 | 设备模拟器 | Node.js + Express + Socket.IO + net，HTTP 3000 / TCP 客户端 |
-| 数据库 | Docker MySQL 8.0 实例，库名 `db_build_safe`，22 张表 |
+| AI 服务 | Python 3.10 + Flask + TensorFlow 2.10 / Ultralytics（可选） |
+| 数据库 | MySQL 8.0，库名 `db_build_safe`，22 张表 |
 
 ## 二、目录结构
 
-```
-E:\Projects\FullStack\smart-buildings
-├── db_build_safe.sql          # 完整数据库脚本（表结构、索引、修正配置、演示数据）
-├── db_recent.sql              # 近 7 天演示数据刷新（由 scripts/generate_recent_data.py 生成）
-├── scripts/
-│   ├── generate_recent_data.py    # 生成 db_recent.sql
-│   ├── init-db.bat                # 初始化/重置 db_build_safe
-│   ├── start-mysql80.ps1          # 启动Docker MySQL 8.0
-│   ├── start-all.bat              # 一键启动 MySQL / nginx / 后端 / 前端 / AI / 自动模拟器
-│   ├── start-media.bat            # 单独启动 nginx-rtmp 推流/HLS 服务
-│   ├── stop-media.bat             # 停止 nginx-rtmp
-│   ├── start-demo-stream.bat      # 手动兜底：启动 nginx + FFmpeg 推 test1
-│   ├── stop-demo-stream.bat       # 可选：停止模拟推流
-│   ├── setup-ai-env.bat           # 可选：创建 Python 3.10 AI 环境并安装依赖
-│   ├── start-ai.bat               # 可选：启动 ai-service（waitress 5000）
-│   ├── refresh-demo-data.bat      # 重新生成并导入近 7 天演示数据
-│   ├── stop-all.bat               # 一键暂停后端 / 前端 / 模拟器
-│   ├── stop-all.ps1               # 暂停脚本的实际实现
-│   └── stop-mysql80.ps1           # 停止 Docker MySQL 8.0
-├── backend/             # Spring Boot 服务端（Maven 工程）
+```text
+smart-buildings/
+├── schema.sql                    # 数据库表结构（22 张表，无演示数据）
+├── scripts/                      # Windows 辅助脚本（部分依赖原开发机路径）
+├── backend/                      # Spring Boot 服务端（Maven 工程）
 │   ├── pom.xml
-│   ├── ai_image/              # AI 告警抓拍图片（本地静态资源）
+│   ├── ai_image/                 # AI 告警抓拍图保存目录
 │   └── src/main/java/com/qst/smartbuildings/
-│       ├── auth/              # Token 服务、登录拦截器
-│       ├── common/            # 常量、枚举、放行接口
-│       ├── config/            # MyBatis-Plus、Redis、CORS、静态资源、异常处理
-│       ├── controller/        # 全部 REST 接口
-│       ├── entity/            # 实体类
-│       ├── mapper/            # MyBatis-Plus Mapper
-│       ├── service/           # 业务逻辑
-│       ├── tcp/               # TCP 服务端、报文解析入库、定时任务
-│       └── util/              # 缓存、数据库、参数工具
-├── frontend/ConsSafetySystem/   # Vue 3 前端
+│       ├── auth/                 # Token 服务、登录拦截器
+│       ├── common/               # 常量、枚举、放行接口
+│       ├── config/               # MyBatis-Plus、Redis、CORS、静态资源、异常处理
+│       ├── controller/           # REST 接口
+│       ├── entity/               # 实体类
+│       ├── mapper/               # MyBatis-Plus Mapper
+│       ├── service/              # 业务逻辑
+│       ├── tcp/                  # TCP 服务端、报文解析入库、定时任务
+│       └── util/                 # 缓存、数据库、参数工具
+├── frontend/ConsSafetySystem/    # Vue 3 前端
 │   ├── src/
-│   │   ├── api/               # 按模块拆分的接口
-│   │   ├── components/        # Chart / TreePanel / PageHeader / AlarmBell / Structure3D
-│   │   ├── layout/            # 顶部导航 + 面包屑布局
-│   │   ├── router/            # 22 个页面路由
-│   │   ├── store/             # token / 用户信息
-│   │   ├── utils/             # axios 封装、格式化
-│   │   └── views/             # 页面
-│   ├── public/
-│   │   └── videos/monitor-demo.mp4  # 本地模拟监控视频（无推流时循环播放）
-│   └── dist/                  # 生产构建产物
-├── ai-service/                # Flask AI 推理服务（端口 5000）
-├── deploy/                    # nginx-rtmp 配置模板
-├── docs/reference/            # 课程设计参考资料（PDF/DOCX）
-└── tcpClient/tcpClient/       # 设备模拟器（自动演示模式）
+│   │   ├── api/                  # 按模块拆分的接口
+│   │   ├── components/           # Chart / TreePanel / PageHeader / AlarmBell / Structure3D
+│   │   ├── layout/               # 顶部导航 + 面包屑布局
+│   │   ├── router/               # 页面路由
+│   │   ├── store/                # token / 用户信息
+│   │   ├── utils/                # axios 封装、格式化
+│   │   └── views/                # 页面
+│   └── public/                   # 静态资源（演示视频需自行放入）
+├── ai-service/                   # Flask AI 推理服务（端口 5000）
+├── deploy/                       # nginx-rtmp 配置模板
+└── tcpClient/tcpClient/          # 设备模拟器（自动演示模式）
 ```
 
-> 当前演示目录已保留 `node_modules/`、`backend/target/` 和 `frontend/dist/`，可直接双击 `scripts\start-all.bat` 运行。如用于压缩提交，可删除这些可再生成目录后执行 `npm ci`、`mvn package`、`npm run build` 恢复。
+> `node_modules/`、`backend/target/`、`frontend/dist/`、日志和本机配置不会提交。首次运行请执行 `npm install`（或 `npm ci`）、`mvn package`、`npm run build`。
 
 ## 三、已实现功能
 
 ### 1. 登录与权限
 - 账号密码登录，BCrypt 校验，登录令牌 `Admin-Token` 存放于内存缓存（默认）或 Redis。
 - 未登录访问接口返回 `code=302`，前端自动跳转登录页。
-- 演示账号：`admin / 123456`（登录后会自动把原始密码升级为 BCrypt）。
+- 仓库不预置账号；按「四、快速开始」创建管理员后登录。
 
 ### 2. 设备管理
 - 设备类型树：新增 / 修改 / 删除、上下级、排序。
@@ -113,9 +105,9 @@ E:\Projects\FullStack\smart-buildings
 
 ### 8. AI 与视频接入（可选）
 
-- **现场监控**：`/camera/list` 返回 `streamUrl`（优先 `device_camera.wvp_open_url`，支持完整 URL 或推流码如 `live01`；为空时按设备编号拼接 HLS 地址），前端用 `hls.js` 播放；未推流或设备离线时自动循环播放本地模拟视频 `public/videos/monitor-demo.mp4`，保持“真实监控”画面。
-- **视频模拟**：`施工场地 → 视频模拟` 页面为每台摄像头配置视频源、推流码、启用/自动启动；后端用 FFmpeg 把内置视频、本地文件或 RTSP/RTMP/HTTP 流推送到 nginx-rtmp，支持单台/批量启动停止、异常自动重试和运行日志。配置存 `video_simulation` 表，课程演示模式下 4 路摄像头全部自动启动。
-- **视频 AI 自动巡检**：后端每 5 秒从在线摄像头 HLS 流抽帧调用 `ai-service` 的 `/detect`；没有在线流时自动采样本地模拟视频。检测框由前端轮询显示，风险告警自动写入 `ai_alert`，同设备同类型 60 秒内合并为一条，全程无需手动点击。
+- **现场监控**：`/camera/list` 返回 `streamUrl`（优先 `device_camera.wvp_open_url`，支持完整 URL 或推流码如 `live01`；为空时按设备编号拼接 HLS 地址），前端用 `hls.js` 播放；未推流或设备离线时可播放 `public/videos/` 下的本地兜底视频（例如 `monitor-demo.mp4`，需自行准备）。
+- **视频模拟**：`施工场地 → 视频模拟` 页面为每台摄像头配置视频源、推流码、启用/自动启动；后端用 FFmpeg 把本地文件或 RTSP/RTMP/HTTP 流推送到 nginx-rtmp，支持单台/批量启动停止、异常自动重试和运行日志。配置存 `video_simulation` 表。
+- **视频 AI 自动巡检**：后端每 5 秒从在线摄像头 HLS 流抽帧调用 `ai-service` 的 `/detect`；没有在线流时尝试采样本地兜底视频。检测框由前端轮询显示，风险告警自动写入 `ai_alert`，同设备同类型 60 秒内合并为一条，全程无需手动点击。
 - **塔机/升降机额定值报警**：塔机力矩超过额定 90%/110%、风速超过 10.8/17.2m/s；升降机载重/速度超过额定 90%/110%、倾角超过 5°/8°，自动生成预警/报警并合并。
 - **塔机 AI 自动预测**：每 30 秒取最近 20 条塔吊实时数据调用 `/crane_safety`，危险预测≥1 条生成报警，预警预测≥3 条生成预警。
 - **环境周期数据**：`environment_value.date_type` 统一为 `real_time/hour_time/day_time`，每小时/每天自动聚合平均值、最大值、最小值，环境数据保留 30 天。
@@ -127,65 +119,121 @@ E:\Projects\FullStack\smart-buildings
 - **塔机监测分析**：新增“AI 安全预测”卡片，取最近 20 条实时数据调用 `ai-service` 的 `/crane_safety`，显示安全/预警/危险结论与置信度。
 - 演示用模拟 AI 告警默认关闭（`app.demo.ai-alerts=false`），避免污染真实识别结果；上传照片识别入口已移除，统一走视频实时识别。
 
-## 四、数据库
+## 四、快速开始
 
-本机使用 Docker Desktop 中的 dev-legacy80，地址为 127.0.0.1:3380，库名 db_build_safe，用户 legacyapp。Spring Boot 从 D:\Dev\Docker\Secrets\smartbuildings.properties 加载本机密码，批处理读取同目录下的 legacy80-app。轮换密码时请同步更新。可通过 DB_HOST、DB_PORT、DB_NAME、DB_USERNAME、DB_PASSWORD 覆盖。不要提交密码文件。
+### 1. 环境要求
 
-### 1. 启动数据库
+- JDK 21、Maven 3.9+
+- Node.js 20+（前端与设备模拟器）
+- MySQL 8.0（表结构使用 `utf8mb4_0900_ai_ci` 排序规则）
+- 可选：Python 3.10（AI 服务）、FFmpeg、nginx-rtmp、Redis
 
-先打开 Docker Desktop，再运行以下命令，或从 DevManager 启动 LegacyDocker MySQL 8.0。
+### 2. 创建数据库并导入表结构
 
-~~~bat
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start-mysql80.ps1
-~~~
+```bash
+mysql -h127.0.0.1 -P3380 -uroot -p \
+  -e "CREATE DATABASE IF NOT EXISTS db_build_safe DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
 
-### 2. 初始化数据库（可选，仅在需要重置时执行）
-
-```bat
-scripts\init-db.bat
+mysql -h127.0.0.1 -P3380 -uroot -p db_build_safe < schema.sql
 ```
 
-> 注意：该脚本会 **删除并重建** `db_build_safe`，请确认没有其他项目在使用这个库。  
-> 脚本导入：`db_build_safe.sql`（完整库）→ `db_recent.sql`（近 7 天数据，可选）。
+如果 MySQL 使用默认 `3306` 端口，把命令中的 `-P3380` 改成 `-P3306`。`schema.sql` 只含表结构，不含演示数据。
 
-### 3. 启动服务端
+### 3. 创建管理员账号
+
+登录前需要在 `admin_user` 表中插入一个管理员。下面示例用户名为 `admin`，密码为 `123456`（BCrypt 哈希），请登录后尽快修改密码：
+
+```sql
+USE db_build_safe;
+
+INSERT INTO admin_user
+  (username, password, realname, mobile, status, tenant_id, create_time)
+VALUES
+  ('admin',
+   '$2a$10$93atLZkiNESvn./kxEIbheb.hGsMS0N.t6/yM.hodSXa7bxB.lIrO',
+   '管理员', '13800000000', 1, 1, NOW());
+```
+
+> `status=0` 表示禁用，`tenant_id` 为必填。生产环境请替换密码哈希、手机号，并通过平台或数据库修改默认密码。
+
+### 4. 配置数据库连接
+
+后端通过环境变量读取数据库配置，默认值如下：
+
+| 变量 | 默认值 |
+| --- | --- |
+| `DB_HOST` | `127.0.0.1` |
+| `DB_PORT` | `3380` |
+| `DB_NAME` | `db_build_safe` |
+| `DB_USERNAME` | `legacyapp` |
+| `DB_PASSWORD` | 无默认值，必须设置 |
+
+启动前至少设置 `DB_PASSWORD`，否则 `application.yml` 会尝试读取本机 `local.mysql.password`，在标准环境不存在时会导致启动失败。
 
 ```bat
+:: Windows
+set DB_HOST=127.0.0.1
+set DB_PORT=3380
+set DB_NAME=db_build_safe
+set DB_USERNAME=legacyapp
+set DB_PASSWORD=your_password
+```
+
+```bash
+# Linux / macOS
+export DB_HOST=127.0.0.1
+export DB_PORT=3380
+export DB_NAME=db_build_safe
+export DB_USERNAME=legacyapp
+export DB_PASSWORD=your_password
+```
+
+如果数据库用户不是 `legacyapp`，一并修改 `DB_USERNAME`；也可以直接编辑 `backend/src/main/resources/application.yml`。
+
+### 5. 启动服务端
+
+```bash
 cd backend
 mvn -DskipTests spring-boot:run
 ```
 
 或：
 
-```bat
+```bash
 mvn -DskipTests package
-java -jar target\smartbuildings-1.0.0.jar
+java -jar target/smartbuildings-1.0.0.jar
 ```
 
 - REST API：http://127.0.0.1:8080
 - Swagger：http://127.0.0.1:8080/swagger-ui.html
 - TCP 接入：`0.0.0.0:8888`
 
-### 4. 启动前端
+### 6. 启动前端
 
-```bat
-cd frontend\ConsSafetySystem
+`frontend/ConsSafetySystem/.env*` 被 `.gitignore` 排除，需要自行创建 `.env.development`：
+
+```ini
+VITE_APP_Address=127.0.0.1:8080
+```
+
+```bash
+cd frontend/ConsSafetySystem
 npm install        # 首次
 npm run dev
 ```
 
-访问 http://127.0.0.1:5173 ，使用 `admin / 123456` 登录。
+访问 http://127.0.0.1:5173 ，使用创建好的管理员账号登录。
 
 生产构建：
 
-```bat
+```bash
 npm run build
 ```
 
-### 5. 启动设备模拟器
+### 7. 启动设备模拟器
 
-```bat
-cd tcpClient\tcpClient
+```bash
+cd tcpClient/tcpClient
 npm install        # 首次
 npm start
 ```
@@ -203,55 +251,29 @@ npm start
 | 7 | 环境监测 | 单次发送 |
 | 8 | 喷淋设备 | 连接 / 断开，上报启停 |
 
-### 6. 一键启动
+### 8. 关于 `scripts/` 目录
 
-```bat
-scripts\start-all.bat
-```
+- `start-all.bat`、`start-mysql80.ps1`、`start-media.bat`、`start-demo-stream.bat`、`start-ai.bat`、`setup-ai-env.bat` 等脚本按原 Windows 演示机编写，默认包含 `D:\Dev\...` 路径，不一定适用于你的机器。
+- 可通过环境变量覆盖常用路径：`FFMPEG_PATH`、`MEDIA_HOME`、`AI_PYTHON`、`MODELSCOPE_CACHE`，或直接使用上面的手动命令。
+- `init-db.bat`、`refresh-demo-data.bat` 依赖 `db_build_safe.sql` / `db_recent.sql` 和本机密码文件，公开仓库未提供这些文件，不能直接运行。
 
-会依次检查/启动 Docker MySQL 8.0（3380）、nginx-rtmp（1935/8068），并启动后端（8080）、前端（5173）、AI 推理（5000）、TCP 模拟器（3000）。后端启动后会自动拉起全部视频模拟摄像头。
+### 9. 演示数据说明
 
-### 课程设计演示模式
+公开仓库不含演示数据。可启动 TCP 模拟器产生实时设备数据；`scripts/generate_recent_data.py` 是原演示库配套脚本，依赖既有设备与监测点记录，空库导入 `schema.sql` 后不能直接生成可用数据。
 
-当前配置默认按“纯模拟硬件”运行，不需要连接真实塔吊、升降机、摄像头或喷淋设备：
+## 五、端口与账号
 
-- TCP 模拟器启动后自动连接后端 `8888`，自动周期发送塔吊、升降机、高支模、深基坑、环境、喷淋 8 类设备数据。
-- 4 台摄像头会自动启动 FFmpeg 模拟推流，生成 `test1/live01/live02/live03` 四路 HLS。
-- AI 服务会自动启动，优先使用 `D:/Dev/Cache/ModelsScope` 本地模型缓存；没有缓存时回退 ModelScope 在线模型。
-- 喷淋任务、环境采集、报警处理均可在模拟数据上完整演示；喷淋状态由平台手动/定时控制，模拟器不会随机覆盖；手动控制后 10 分钟内不会被 PM2.5 自动联动改回。
-- 关闭自动设备模拟：设置 `AUTO_DEMO=0` 后再启动 `tcpClient` 模拟器；关闭全部视频模拟可在“视频模拟”页面逐路停止。
-
-> 演示模式的数据和 AI 告警仅用于课程设计展示，不能作为真实工地安全监测或考核依据。
-
-### 7. 一键暂停
-
-```bat
-scripts\stop-all.bat
-```
-
-默认停止后端（8080/8888）、前端（5173）、TCP 模拟器（3000）、AI（5000）、nginx-rtmp（1935/8068）以及所有指向 `rtmp://127.0.0.1:1935/live/` 的模拟推流进程，**保留 Docker MySQL 8.0**，避免影响 3380 上的其他数据库。
-
-如果要把数据库也一起停掉：
-
-```bat
-scripts\stop-all.bat --with-mysql
-```
-
-该参数会停止共享容器，影响同实例其他项目。
-
-## 六、端口与账号
-
-| 服务 | 端口 |
+| 服务 | 默认端口 |
 | --- | --- |
 | 前端 Vite | 5173 |
 | 后端 REST | 8080 |
 | 设备 TCP | 8888 |
 | 模拟器 Web | 3000 |
-| MySQL | 3380 |
+| MySQL | 3380（可通过 `DB_PORT` 修改） |
 
-登录账号：`admin` / `123456`
+登录账号：按「四、快速开始」创建，示例为 `admin / 123456`。
 
-## 七、配置说明
+## 六、配置说明
 
 `backend/src/main/resources/application.yml`：
 
@@ -264,7 +286,7 @@ spring:
   datasource:
     url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3380}/${DB_NAME:db_build_safe}?...
     username: ${DB_USERNAME:legacyapp}
-    password: ${DB_PASSWORD:${local.mysql.password}}
+    password: ${DB_PASSWORD}   # 启动前必须设置
 
 app:
   cache:
@@ -291,7 +313,7 @@ app:
     max-cameras: 2
     demo-file: ../frontend/ConsSafetySystem/public/videos/monitor-demo.mp4
     demo-asset-code: CM-001
-    ffmpeg-path: ${FFMPEG_PATH:D:/Dev/Tools/ffmpeg/bin/ffmpeg.exe}
+    ffmpeg-path: ${FFMPEG_PATH:ffmpeg}   # 建议显式设置 FFMPEG_PATH 指向本机 ffmpeg
   alarm:
     tower:
       moment-unit-factor: 1.0   # 额定力矩与实时力矩单位不一致时用于校准
@@ -317,7 +339,7 @@ app:
     enabled: true             # 每天凌晨清理过期数据
     cron: 0 30 2 * * ?
     device-data-days: 30      # 原始报文
-    environment-days: 30      # 环境时序（按《建筑安全3》要求保留 30 天）
+    environment-days: 30      # 环境时序
     monitor-value-days: 180   # 监测点时序
     tower-days: 180
     elevator-days: 180
@@ -341,6 +363,8 @@ logging:
       max-history: 7
 ```
 
+`demo-file` 指向本地兜底视频，仓库未提供该文件；使用视频巡检前请放入自己的视频，或把 `app.video.ai-enabled` 设为 `false`。
+
 切换 Redis：
 
 ```yaml
@@ -356,7 +380,7 @@ spring:
 
 前端后端地址：`frontend/ConsSafetySystem/.env.development` 的 `VITE_APP_Address`。
 
-## 八、主要接口
+## 七、主要接口
 
 | 模块 | 接口 |
 | --- | --- |
@@ -383,84 +407,100 @@ spring:
 | 喷淋任务执行 | `/spraySystem/runDue`（手动触发到期任务） |
 | 大屏 | `/dashboard/getDashboardData`、`/buildView/overview` |
 
-## 九、常见问题
+## 八、常见问题
 
-1. **后端启动报数据库连接失败**：先确认 `Docker MySQL 8.0` 服务已启动、3380 已监听，且 `db_build_safe` 存在。
-2. 数据库启动失败时检查 Docker Desktop 及 3380 端口。
+1. **后端启动报数据库连接失败**：确认 MySQL 已启动、端口正确、`db_build_safe` 已创建，并且设置了 `DB_PASSWORD`。
+2. **登录提示用户不存在**：`schema.sql` 不含数据，请先按「四、快速开始」创建管理员账号。
 3. **没有 Redis 能不能跑**：可以，默认 `app.cache.type=memory`，无需安装 Redis。
 4. **中文日志乱码**：已配置 `logging.charset.console=UTF-8`，如仍乱码请在终端执行 `chcp 65001`。
-5. **页面图表为空**：先启动模拟器并在模拟器页面点击设备按钮；环境实时图依赖近 7 天数据（`db_recent.sql`）。
+5. **页面图表为空**：公开仓库不含演示数据；请启动设备模拟器产生实时数据，或自行导入业务数据。
 6. **设备显示离线**：设备超过 3 分钟未上报会自动离线；在模拟器重新点击对应设备即可恢复在线。
-7. **重新导入数据库后阈值报警过多**：请使用当前 `db_build_safe.sql`，其中已包含阈值修正；不要再导入旧的原始备份。
+7. **视频巡检不可用**：仓库未包含示例视频；请把自己的视频放入 `frontend/ConsSafetySystem/public/videos/`，或配置真实的 RTSP/RTMP/HLS 流。
+8. **端口冲突**：后端端口可用 `SERVER_PORT` 修改；前端、模拟器、TCP 端口分别在启动命令或 `application.yml` 中调整。
 
-## 十、AI 服务与媒体工具（可选）
+## 九、AI 服务与媒体工具（可选）
 
 > 以下组件不影响平台主流程，仅在需要 AI 识别、塔吊安全预测或实时视频演示时使用。
 
 ### 1. AI 推理服务（ai-service）
 
 - 代码：`ai-service/`（Flask，端口 `5000`）
-- 环境：`D:\Dev\Python\Envs\airecognize`（Python 3.10）
-- 启动：`scripts\start-ai.bat`
-- 首次配置环境：`scripts\setup-ai-env.bat`（创建环境并分批安装依赖）
-- 环境说明：
-  - Python **3.10**（TensorFlow 2.10 不支持 3.13，scikit-learn 1.6 不支持 3.8）
-  - `mmcv-full` 使用 **1.7.2** 的 Windows CPU 轮子（`requirements.txt` 中的 1.7.1 没有 Windows 轮子）
-  - `setuptools` 固定 **80.10.2**（torch 2.0.1 仍依赖 `pkg_resources`）
-  - ModelScope 模型缓存：`D:\Dev\Cache\ModelsScope`
-  - 生产运行使用 **waitress**，默认仅监听 `127.0.0.1:5000`；需要局域网访问时设置 `AI_HOST=0.0.0.0`
-- Flask 原生接口：
-  - `GET /health`：服务与模型状态
-  - `POST /detect`：图片危险源识别（`type=1` 安全帽、`2` 安全衣、`3` 吸烟、`6` 明火）
-  - `POST /crane_safety`：20 条塔吊实时数据 → 预测后 10 条安全状态
-- 平台代理接口（前端统一使用）：
-  - `POST /ai/health`、`POST /ai/detect`、`POST /ai/craneSafety`
-  - `/ai/detect` 可额外传 `equipmentId`：检测到违规时保存抓拍图到 `backend/ai_image`，并写入 `ai_alert`
-  - 现场监控页的视频 AI 识别会把视频帧作为 `file`、摄像头 `assetId` 作为 `equipmentId` 调用该接口
-- 页面入口：
-  - 现场监控页：有推流时播放 HLS；无推流时播放本地模拟视频；后端自动巡检，前端轮询 `/camera/aiResults` 自动叠加检测框，无需任何点击
-  - 塔机监测分析页：右侧“AI 安全预测”卡片
-  - AI 风险识别与处理页：查看视频识别产生的告警（不再提供上传照片入口）
-- 识别类别映射：风险识别设置中 `1` 安全帽、`2` 安全衣、`3` 抽烟、`5` 明火（映射为 AI 的 `6`）；`4` 夜间施工暂无对应模型。
-- 课程演示默认四路各一种风险：东区大门口 `1 未戴安全帽`、西区大门口 `2 未穿安全衣`、基坑1区 `5 工作现场明火`、住宅区施工处 `3 工作现场抽烟`。
-- 四路视频源与风险一一对应：`test1 → risk-no-helmet.mp4`、`live03 → risk-no-vest.mp4`、`live02 → risk-fire.mp4`、`live01 → risk-smoking.mp4`，均位于 `public/videos`，可在“视频模拟”页替换。
-- 演示兜底：若某路配置的风险类别未被本地模型在对应视频中命中（如安全衣、明火），`app.video.ai-demo-fallback=true` 时按该路配置生成带检测框的模拟识别结果并写入 `ai_alert`，保证四路都能演示不同风险；正式接入真实设备时设为 `false` 即可只保留模型真实结果。
-- 其余本地视频（如 `monitor-demo.mp4`）仅作为未配置视频源时的兜底，不影响四路默认配置。
+- 建议使用 Python **3.10**（TensorFlow 2.10 不支持 3.13，scikit-learn 1.6 不支持 3.8）
+
+```bash
+cd ai-service
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+# source .venv/bin/activate     # Linux / macOS
+pip install -r requirements.txt
+python main.py
+```
+
+也可以用 `scripts/start-ai.bat` 启动，但需通过 `AI_PYTHON` 指定解释器路径（脚本默认使用原演示机路径）。
+
+环境说明：
+
+- `mmcv-full` 建议使用 **1.7.2** 的 Windows CPU 轮子（`requirements.txt` 中的 1.7.1 没有 Windows 轮子）。
+- `setuptools` 建议固定 **80.10.2**（torch 2.0.1 仍依赖 `pkg_resources`）。
+- ModelScope 模型缓存可通过 `MODELSCOPE_CACHE` 指定；不设置时使用默认缓存目录。
+- 生产运行使用 **waitress**，默认仅监听 `127.0.0.1:5000`；需要局域网访问时设置 `AI_HOST=0.0.0.0`。
+
+Flask 原生接口：
+
+- `GET /health`：服务与模型状态
+- `POST /detect`：图片危险源识别（`type=1` 安全帽、`2` 安全衣、`3` 吸烟、`6` 明火）
+- `POST /crane_safety`：20 条塔吊实时数据 → 预测后 10 条安全状态
+
+平台代理接口（前端统一使用）：
+
+- `POST /ai/health`、`POST /ai/detect`、`POST /ai/craneSafety`
+- `/ai/detect` 可额外传 `equipmentId`：检测到违规时保存抓拍图到 `backend/ai_image`，并写入 `ai_alert`
+- 现场监控页的视频 AI 识别会把视频帧作为 `file`、摄像头 `assetId` 作为 `equipmentId` 调用该接口
+
+页面入口：
+
+- 现场监控页：有推流时播放 HLS；无推流时播放本地兜底视频；后端自动巡检，前端轮询 `/camera/aiResults` 自动叠加检测框，无需任何点击
+- 塔机监测分析页：右侧“AI 安全预测”卡片
+- AI 风险识别与处理页：查看视频识别产生的告警（不提供上传照片入口）
+
+识别类别映射：风险识别设置中 `1` 安全帽、`2` 安全衣、`3` 抽烟、`5` 明火（映射为 AI 的 `6`）；`4` 夜间施工暂无对应模型。
+
+> 仓库不包含演示视频（如 `risk-no-helmet.mp4`、`risk-no-vest.mp4`、`risk-fire.mp4`、`risk-smoking.mp4` 和 `monitor-demo.mp4`）。需要视频演示时，请自备素材放入 `frontend/ConsSafetySystem/public/videos/`，在「视频模拟」页配置视频源，并把 `app.video.ai-demo-fallback` 保持为 `false`，避免用模拟结果替代真实识别。
 
 ### 2. 视频推流与 HLS
 
-| 组件 | 位置 | 端口 |
-| --- | --- | --- |
-| FFmpeg | `D:\Dev\Tools\ffmpeg` | - |
-| OBS Studio | `D:\Dev\Tools\OBS-Studio` | - |
-| nginx-rtmp | `D:\Dev\Server\Nginx\nginx-rtmp-1.2.1` | RTMP `1935` / HTTP `8068` |
+需要自行安装 FFmpeg、OBS Studio（可选）和 nginx-rtmp，并把可执行文件加入 `PATH`，或通过 `FFMPEG_PATH`、`MEDIA_HOME` 指定路径。
 
-- 启动：`scripts\start-media.bat`；停止：`scripts\stop-media.bat`
-- 摄像头在线状态由后端每 30 秒探测 HLS 播放列表自动维护（`app.media.status-probe-*`），页面也可点“探测流状态”立即刷新；手工改状态会在下次探测时被覆盖
-- 前端只在可视区域建立 HLS 连接，滚出视野或切换全屏时自动暂停/恢复
-- **视频模拟（推荐）**：`施工场地 → 视频模拟` 页面为每台摄像头配置视频源（内置/本地/RTSP/RTMP/HTTP）、推流码、启用和自动启动；后端启动后自动拉起已启用且勾选自动启动的摄像头，页面支持单台/批量启动停止、重启、异常自动重试。课程演示模式下 4 路全部自动启动。
-- **手工兜底**：`scripts\start-demo-stream.bat` 仍可把 `monitor-demo.mp4` 推到 `test1`；启用视频模拟后不要再重复推同一流码。
+| 组件 | 用途 | 默认端口 |
+| --- | --- | --- |
+| FFmpeg | 推流 / 抽帧 | - |
+| OBS Studio | 手工推流（可选） | - |
+| nginx-rtmp | RTMP 接收与 HLS 输出 | RTMP `1935` / HTTP `8068` |
+
+- 启动辅助脚本：`scripts/start-media.bat`；停止：`scripts/stop-media.bat`（需先配置 `MEDIA_HOME`）。
+- 摄像头在线状态由后端每 30 秒探测 HLS 播放列表自动维护（`app.media.status-probe-*`），页面也可点“探测流状态”立即刷新；手工改状态会在下次探测时被覆盖。
+- 前端只在可视区域建立 HLS 连接，滚出视野或切换全屏时自动暂停/恢复。
+- **视频模拟（推荐）**：`施工场地 → 视频模拟` 页面为每台摄像头配置视频源（本地/RTSP/RTMP/HTTP）、推流码、启用和自动启动；后端启动后自动拉起已启用且勾选自动启动的摄像头，页面支持单台/批量启动停止、重启、异常自动重试。
 - **配置与日志**：模拟配置存 `video_simulation` 表，推流码同步到 `device_camera.wvp_open_url`；每路运行日志在 `backend/logs/video-sim/camera-{id}.log`。
 - **接口**：`/cameraSimulation/list`、`save`、`start`、`stop`、`restart`、`startAll`、`stopAll`、`sources`、`system`（全部 POST）。
-- **后端自动巡检**：`VideoAiMonitorService` 按 `app.video.ai-interval-ms` 从在线流抽帧识别，默认最多 4 路（`VIDEO_AI_MAX_CAMERAS`）；没有在线流时自动采样 `monitor-demo.mp4`，因此告警不依赖浏览器打开或手动点击
-- OBS 推流：服务器 `rtmp://127.0.0.1:1935/live`，推流码任意（如 `cam01`）
+- **后端自动巡检**：`VideoAiMonitorService` 按 `app.video.ai-interval-ms` 从在线流抽帧识别，默认最多 4 路（`VIDEO_AI_MAX_CAMERAS`）；没有在线流时尝试采样本地兜底视频。
+- OBS 推流：服务器 `rtmp://127.0.0.1:1935/live`，推流码任意（如 `cam01`）。
 - HLS 播放：`http://127.0.0.1:8068/hls/cam01/index.m3u8`
 - 状态页面：`http://127.0.0.1:8068/stat`
-- 示例视频：`D:\Dev\Server\Nginx\nginx-rtmp-1.2.1\video\大屏演示.mp4`
 - 无 OBS 时可直接用 FFmpeg 循环推流：
 
-```bat
-D:\Dev\Tools\ffmpeg\bin\ffmpeg.exe -re -stream_loop -1 ^
-  -i "D:\Dev\Server\Nginx\nginx-rtmp-1.2.1\video\大屏演示.mp4" ^
+```bash
+ffmpeg -re -stream_loop -1 -i your-video.mp4 \
   -c copy -f flv rtmp://127.0.0.1:1935/live/cam01
 ```
 
-- HLS 切片输出在 nginx 目录的 `temp/hls`（`D:\Dev\Data` 为 MySQL 受保护目录，未使用）
-- 配置模板：`deploy/nginx-rtmp.conf`
+- HLS 切片输出在 nginx 配置的 `temp/hls` 目录。
+- 配置模板：`deploy/nginx-rtmp.conf`。
 
-## 十一、真实工地落地建议
+## 十、真实工地落地建议
 
 已按《建筑安全3》补齐：塔机/升降机额定值报警、塔机 AI 自动预测、环境小时/天聚合、喷淋定时任务。
+
 当前系统已具备可直接用于值班演示的闭环：自动视频巡检、报警中心、超时标识、批量处理、抓拍留证、健康检查、数据保留。要部署到真实工地，建议按以下顺序补齐：
 
 1. **账号与权限**：增加角色（管理员 / 安全员 / 值班员 / 只读）、菜单与接口权限、操作审计日志；当前仅单管理员登录。
@@ -471,25 +511,19 @@ D:\Dev\Tools\ffmpeg\bin\ffmpeg.exe -re -stream_loop -1 ^
 6. **安全与运维**：HTTPS、强密码策略、Redis 替换内存 token、数据库备份、容器化/高可用、日志审计；当前为单机部署。
 7. **移动端**：现场巡检、扫码报修、移动端告警确认；当前为桌面端页面。
 
-### 3. 数据库优化
+### 数据库说明
 
-- 当前 `db_build_safe.sql` 已包含 `elevator_data` 自增主键、时序/报警表复合索引，以及 `utf8mb4_0900_ai_ci` 排序规则，无需再执行额外优化脚本。
+- `schema.sql` 已包含主键、时序/报警表复合索引，以及 `utf8mb4_0900_ai_ci` 排序规则。
 - TCP 入库使用事务提交；报警合并按监测点/设备加锁，避免并发上报重复插入。
 
-### 4. 演示数据刷新
-
-`scripts\refresh-demo-data.bat` 会重新生成并导入近 7 天演示数据，适合跨天后图表变空时执行。
-只清理演示抓拍图对应的 AI 告警，保留真实模型写入的 `/ai_image/ai-*.png` 告警。
-
-### 5. 测试与 CI
+### 测试与 CI
 
 - 后端：`cd backend && mvn test`（覆盖 AI 落库、报警统计聚合、参数工具）
-- 前端：`cd frontend\ConsSafetySystem && npm run build`
+- 前端：`cd frontend/ConsSafetySystem && npm run build`
 - CI：`.github/workflows/ci.yml`，推送/PR 时运行后端测试和前端构建。
 
-### 6. 运维与健康检查
+### 运维与健康检查
 
 - 健康检查：`GET http://127.0.0.1:8080/actuator/health`（无需登录；Redis 可选，不参与健康判定）
 - 日志：`backend/logs/smartbuildings.log`，单文件 20MB、保留 7 份
 - 数据保留：每天 02:30 清理过期原始报文/时序数据，保留天数见 `app.retention.*`
-

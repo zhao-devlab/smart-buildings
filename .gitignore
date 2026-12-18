@@ -32,7 +32,20 @@ ai-service/.venv/
 # AI 检测生成的抓拍图（保留目录中的演示图）
 backend/ai_image/ai-*
 
-*.csv
-*.mp4
-.env*
+# 本机专用配置与运行时标记
+mysql80-started
+.mysql80-started
+mise.local.toml
+ai-service/mise.local.toml
+
+# 本地私有目录
 .private/
+
+# 不上传：参考文档、数据库备份、现场视频与训练数据
+*.pdf
+db_build_safe.sql
+db_recent.sql
+*.mp4
+*.csv
+.env*
+docs/reference/
